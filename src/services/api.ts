@@ -93,11 +93,17 @@ export const coursesApi = {
 
 export function prepareTimeForServer(time: string): string {
   if (!time) return "00:00:00";
-  const parts = time.split(':');
-  // אם יש רק שעות ודקות (אורך 2), נוסיף שניות
-  if (parts.length === 2) {
+  
+  // אם המשתמש הזין רק "10:30", נהפוך ל-"10:30:00"
+  if (time.length === 5) {
     return `${time}:00`;
   }
-  // אם זה כבר בפורמט מלא, נחזיר אותו כפי שהוא
+  
+  // אם הזמן כולל יותר מדי חלקים (כמו שראינו בשגיאה הראשונה), נחתוך אותו
+  const parts = time.split(':');
+  if (parts.length >= 3) {
+    return `${parts[0].padStart(2, '0')}:${parts[1].padStart(2, '0')}:${parts[2].substring(0, 2).padStart(2, '0')}`;
+  }
+
   return time;
 }
