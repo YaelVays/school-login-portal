@@ -1,6 +1,6 @@
 import type { CourseDTO, CoursePModel, StudentDTO, StudentPModel, TeacherDTO, TeacherPModel } from '@/types';
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5271';
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:7220';
 
 function getToken(): string | null {
   return localStorage.getItem('token');
