@@ -60,11 +60,44 @@ export const teachersApi = {
 // Courses
 export const coursesApi = {
   getAll: () => request<CourseDTO[]>('/api/Course'),
+  
   getById: (id: number) => request<CourseDTO>(`/api/Course/${id}`),
-  create: (data: CoursePModel) =>
-    request<CourseDTO>('/api/Course', { method: 'POST', body: JSON.stringify(data) }),
-  update: (id: number, data: CoursePModel) =>
-    request<CourseDTO>(`/api/Course/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  
+  create: (data: CoursePModel) => {
+    // הכנת הנתונים עם שעה מתוקנת
+    const fixedData = {
+      ...data,
+      time: prepareTimeForServer(data.time)
+    };
+    return request<CourseDTO>('/api/Course', { 
+      method: 'POST', 
+      body: JSON.stringify(fixedData) 
+    });
+  },
+  
+  update: (id: number, data: CoursePModel) => {
+    // הכנת הנתונים עם שעה מתוקנת
+    const fixedData = {
+      ...data,
+      time: prepareTimeForServer(data.time)
+    };
+    return request<CourseDTO>(`/api/Course/${id}`, { 
+      method: 'PUT', 
+      body: JSON.stringify(fixedData) 
+    });
+  },
+  
   delete: (id: number) =>
     request<void>(`/api/Course/${id}`, { method: 'DELETE' }),
 };
+
+export function prepareTimeForServer(time: string): string {
+  if (!time) return "00:00:00";
+  const parts = time.split(':');
+  // אם יש רק שעות ודקות (אורך 2), נוסיף שניות
+  if (parts.length === 2) {
+    return `${time}:00`;
+  }
+  // אם זה כבר בפורמט מלא, נחזיר אותו כפי שהוא
+  return time;
+}
