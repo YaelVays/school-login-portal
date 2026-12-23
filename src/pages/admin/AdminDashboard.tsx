@@ -14,6 +14,8 @@ import {
   GradeLabels, DayLabels, GradeOptions, DayOptions, formatTime,
 } from '@/types';
 import { studentsApi, teachersApi, coursesApi } from '@/services/api';
+
+const MIN_PASSWORD_LENGTH = 8;
 import { Users, GraduationCap, BookOpen, Plus, Pencil, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 
@@ -58,6 +60,13 @@ const AdminDashboard = () => {
 
   useEffect(() => { loadData(); }, [loadData]);
 
+  // אותו כלל כמו בשרת: בהוספה חובה, 8 תווים לפחות. בעריכה: ריק = הסיסמה לא משתנה
+  const checkPassword = (password: string | undefined, required: boolean): string | null => {
+    if (!password) return required ? 'יש להזין סיסמה' : null;
+    if (password.length < MIN_PASSWORD_LENGTH) return `הסיסמה צריכה להיות באורך ${MIN_PASSWORD_LENGTH} תווים לפחות`;
+    return null;
+  };
+
   // ===== Student CRUD =====
   const openAddStudent = () => {
     setEditingStudent(null);
@@ -72,6 +81,11 @@ const AdminDashboard = () => {
   const saveStudent = async () => {
     if (!sForm.id || !sForm.name) {
       toast({ title: 'שגיאה', description: 'יש למלא ת.ז. ושם', variant: 'destructive' });
+      return;
+    }
+    const passwordError = checkPassword(sForm.password, !editingStudent);
+    if (passwordError) {
+      toast({ title: 'שגיאה', description: passwordError, variant: 'destructive' });
       return;
     }
     try {
@@ -111,6 +125,11 @@ const AdminDashboard = () => {
   const saveTeacher = async () => {
     if (!tForm.id || !tForm.name) {
       toast({ title: 'שגיאה', description: 'יש למלא ת.ז. ושם', variant: 'destructive' });
+      return;
+    }
+    const passwordError = checkPassword(tForm.password, !editingTeacher);
+    if (passwordError) {
+      toast({ title: 'שגיאה', description: passwordError, variant: 'destructive' });
       return;
     }
     try {
@@ -371,6 +390,16 @@ const AdminDashboard = () => {
               <label className="text-sm font-medium">טלפון</label>
               <Input value={sForm.phone} onChange={e => setSForm({ ...sForm, phone: e.target.value })} />
             </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">סיסמה</label>
+              <Input
+                type="password"
+                autoComplete="new-password"
+                placeholder={editingStudent ? 'השאר ריק כדי לא לשנות' : `${MIN_PASSWORD_LENGTH} תווים לפחות`}
+                value={sForm.password ?? ''}
+                onChange={e => setSForm({ ...sForm, password: e.target.value })}
+              />
+            </div>
             <Button className="w-full" onClick={saveStudent}>שמור</Button>
           </div>
         </DialogContent>
@@ -395,6 +424,16 @@ const AdminDashboard = () => {
             <div className="space-y-2">
               <label className="text-sm font-medium">טלפון</label>
               <Input value={tForm.phone} onChange={e => setTForm({ ...tForm, phone: e.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">סיסמה</label>
+              <Input
+                type="password"
+                autoComplete="new-password"
+                placeholder={editingTeacher ? 'השאר ריק כדי לא לשנות' : `${MIN_PASSWORD_LENGTH} תווים לפחות`}
+                value={tForm.password ?? ''}
+                onChange={e => setTForm({ ...tForm, password: e.target.value })}
+              />
             </div>
             <Button className="w-full" onClick={saveTeacher}>שמור</Button>
           </div>

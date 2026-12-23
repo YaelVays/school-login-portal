@@ -59,18 +59,21 @@ export interface StudentPModel {
   name: string;
   grade: number;
   phone: string;
+  password?: string; // חובה בהוספה (8 תווים לפחות). בעדכון: ריק = לא משתנה
 }
 
 export interface TeacherPModel {
   id: string;
   name: string;
   phone: string;
+  password?: string; // חובה בהוספה (8 תווים לפחות). בעדכון: ריק = לא משתנה
 }
 
 // ===== Auth =====
 export type UserRole = 'student' | 'teacher' | 'admin';
 
 export interface AuthUser {
+  id: string; // ת.ז. של המשתמש מתוך הטוקן ("0" למנהל)
   name: string;
   role: UserRole;
   token: string;

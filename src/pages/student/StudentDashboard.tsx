@@ -44,12 +44,12 @@ const StudentDashboard = () => {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [students, courses] = await Promise.all([
-        studentsApi.getAll(),
+      if (!user) return;
+      // תלמיד רשאי לקרוא רק את עצמו: שולפים לפי ה-ID שבטוקן
+      const [currentStudent, courses] = await Promise.all([
+        studentsApi.getById(user.id),
         coursesApi.getAll(),
       ]);
-      // Find current student by name
-      const currentStudent = students.find(s => s.name === user?.name) || students[0];
       if (currentStudent) {
         setStudent(currentStudent);
         setEditName(currentStudent.name);

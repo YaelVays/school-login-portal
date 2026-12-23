@@ -9,7 +9,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { TeacherDTO, CourseDTO, StudentDTO, GradeLabels, DayLabels, formatTime } from '@/types';
-import { teachersApi, studentsApi } from '@/services/api';
+import { teachersApi, coursesApi } from '@/services/api';
 import { BookOpen, UserCircle, Eye, Users, Calendar, Clock, ArrowRight } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 
@@ -33,8 +33,9 @@ const TeacherDashboard = () => {
   const loadData = async () => {
     setLoading(true);
     try {
-      const teachers = await teachersApi.getAll();
-      const currentTeacher = teachers.find(t => t.name === user?.name) || teachers[0];
+      if (!user) return;
+      // שולפים את המורה המחובר לפי ה-ID שבטוקן, יחד עם הקורסים שלו
+      const currentTeacher = await teachersApi.getById(user.id);
       if (currentTeacher) {
         setTeacher(currentTeacher);
         setEditName(currentTeacher.name);
@@ -51,11 +52,8 @@ const TeacherDashboard = () => {
     setSelectedCourse(course);
     setLoadingStudents(true);
     try {
-      // Get all students and filter those enrolled in this course
-      const allStudents = await studentsApi.getAll();
-      const enrolled = allStudents.filter(s =>
-        s.courses?.some(c => c.id === course.id)
-      );
+      // השרת מחזיר את תלמידי הקורס רק אם המורה המחובר מלמד אותו
+      const enrolled = await coursesApi.getStudents(course.id);
       setCourseStudents(enrolled);
     } catch {
       setCourseStudents([]);

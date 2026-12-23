@@ -1,6 +1,8 @@
 import type { CourseDTO, CoursePModel, StudentDTO, StudentPModel, TeacherDTO, TeacherPModel } from '@/types';
 
-const API_BASE = 'https://localhost:7220';
+// בפיתוח הבקשות עוברות דרך ה-proxy של Vite (vite.config.ts) לשרת המקומי, ולכן הכתובת ריקה.
+// בפריסה אפשר להגדיר VITE_API_URL לכתובת השרת.
+const API_BASE = import.meta.env.VITE_API_URL ?? '';
 
 function getToken(): string | null {
   return localStorage.getItem('token');
@@ -14,6 +16,13 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
   };
 
   const res = await fetch(`${API_BASE}${url}`, { ...options, headers });
+
+  // טוקן שפג תוקפו או לא תקין: מתנתקים וחוזרים למסך הכניסה
+  if (res.status === 401 && token) {
+    localStorage.removeItem('token');
+    window.location.assign('/login');
+    throw new Error('ההתחברות פגה, יש להיכנס מחדש');
+  }
 
   if (!res.ok) {
     const text = await res.text().catch(() => '');
@@ -62,6 +71,9 @@ export const coursesApi = {
   getAll: () => request<CourseDTO[]>('/api/Course'),
   
   getById: (id: number) => request<CourseDTO>(`/api/Course/${id}`),
+
+  // מנהל: כל קורס. מורה: רק קורס שהוא מלמד
+  getStudents: (id: number) => request<StudentDTO[]>(`/api/Course/${id}/students`),
   
   create: (data: CoursePModel) => {
     // הכנת הנתונים עם שעה מתוקנת

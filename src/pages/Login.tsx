@@ -23,7 +23,8 @@ const Login = () => {
   const [adminPass, setAdminPass] = useState("");
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { login, loginAsAdmin } = useAuth();
+  const { login } = useAuth();
+  const [adminLoading, setAdminLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,13 +45,28 @@ const Login = () => {
     }
   };
 
-  const handleAdminLogin = () => {
-    if (adminUser === "ADMIN" && adminPass === "admin") {
-      loginAsAdmin();
+  // כניסת מנהל עוברת דרך השרת, כמו כל כניסה, ומקבלת טוקן עם התפקיד Admin
+  const handleAdminLogin = async () => {
+    if (!adminUser.trim() || !adminPass.trim()) {
+      toast({ title: "שגיאה", description: "יש למלא את כל השדות", variant: "destructive" });
+      return;
+    }
+    setAdminLoading(true);
+    try {
+      const data = await authApi.login(adminUser, adminPass);
+      const user = login(data.token);
+      if (user?.role !== "admin") {
+        toast({ title: "שגיאה", description: "למשתמש הזה אין הרשאת מנהל", variant: "destructive" });
+        navigate("/dashboard");
+        return;
+      }
+      setAdminPass("");
       toast({ title: "התחברת כמנהל!", description: "ברוך הבא למערכת הניהול" });
       navigate("/admin");
-    } else {
+    } catch {
       toast({ title: "שגיאה", description: "פרטי מנהל שגויים", variant: "destructive" });
+    } finally {
+      setAdminLoading(false);
     }
   };
 
@@ -160,7 +176,7 @@ const Login = () => {
                 onChange={(e) => setAdminPass(e.target.value)}
               />
             </div>
-            <Button className="w-full" onClick={handleAdminLogin}>
+            <Button className="w-full" onClick={handleAdminLogin} disabled={adminLoading}>
               <Shield className="w-4 h-4 mr-2" />
               כניסה כמנהל
             </Button>
