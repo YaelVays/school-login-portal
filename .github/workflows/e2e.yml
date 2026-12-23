@@ -11,7 +11,7 @@ on:
         default: "main"
 
 env:
-  SERVER_REF: ${{ inputs.server_ref || 'fix/client-connection' }}
+  SERVER_REF: ${{ inputs.server_ref || 'main' }}
   # סיסמה למסד זמני שקיים רק בזמן הבדיקה ונמחק בסופה. לא בשימוש בשום מקום אחר.
   MSSQL_SA_PASSWORD: "Ci-Throwaway-Only-1"
 
