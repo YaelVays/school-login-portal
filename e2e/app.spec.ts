@@ -175,6 +175,22 @@ test("server enforces permissions", async ({ request }) => {
   expect((await request.get(`/api/Course/${otherCourseId}/students`, { headers: asTeacher })).status(), "teacher, other course").toBe(403);
   expect((await request.get(`/api/Course/${courseId}/students`, { headers: asTeacher })).status(), "teacher, own course").toBe(200);
   expect((await request.post("/api/Students", { headers: asTeacher, data: { ...OTHER_STUDENT, id: "1", grade: 1 } })).status(), "teacher adds").toBe(403);
+
+  // הפרצה שנסגרה: תלמיד לא יכול לשנות סיסמה של מורה, ומורה לא יכול לשנות סיסמה של תלמיד
+  const hijack = "Hijacked-Pass-1";
+  expect((await request.put(`/api/Teachers/${TEACHER.id}`, { headers: asStudent, data: { ...TEACHER, password: hijack } })).status(), "student edits teacher").toBe(403);
+  expect((await request.put(`/api/Students/${OTHER_STUDENT.id}`, { headers: asTeacher, data: { ...OTHER_STUDENT, grade: 2, password: hijack } })).status(), "teacher edits student").toBe(403);
+  expect((await request.put(`/api/Teachers/${OTHER_TEACHER.id}`, { headers: asTeacher, data: { ...OTHER_TEACHER, password: hijack } })).status(), "teacher edits other teacher").toBe(403);
+  expect((await request.put(`/api/Students/${OTHER_STUDENT.id}`, { headers: asStudent, data: { ...OTHER_STUDENT, grade: 2, password: hijack } })).status(), "student edits other student").toBe(403);
+  expect((await request.get(`/api/Students/${STUDENT.id}`, { headers: asTeacher })).status(), "teacher reads student").toBe(403);
+  expect((await request.get(`/api/Teachers/${TEACHER.id}`, { headers: asStudent })).status(), "student reads teacher").toBe(403);
+  for (const [user, pass] of [[TEACHER.id, hijack], [OTHER_TEACHER.id, hijack], [OTHER_STUDENT.id, hijack]]) {
+    expect((await request.post("/api/Auth/login", { data: { userName: user, password: pass } })).status(), `hijacked login ${user}`).toBe(401);
+  }
+
+  // מה שכן מותר: מורה עורך את עצמו
+  expect((await request.get(`/api/Teachers/${TEACHER.id}`, { headers: asTeacher })).status(), "teacher reads self").toBe(200);
+  expect((await request.put(`/api/Teachers/${TEACHER.id}`, { headers: asTeacher, data: { id: TEACHER.id, name: TEACHER.name, phone: "000-0000099" } })).status(), "teacher edits self").toBe(200);
 });
 
 test("editing a student without a password keeps the password and the enrollment", async ({ request }) => {

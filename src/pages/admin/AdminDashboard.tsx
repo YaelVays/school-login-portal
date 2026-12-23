@@ -26,6 +26,8 @@ const AdminDashboard = () => {
   const [teachers, setTeachers] = useState<TeacherDTO[]>([]);
   const [courses, setCourses] = useState<CourseDTO[]>([]);
   const [loading, setLoading] = useState(true);
+  // הלשונית נשמרת כאן, כי בזמן טעינה מחדש הלשוניות מוחלפות בספינר ונבנות מחדש
+  const [activeTab, setActiveTab] = useState('students');
 
   // Dialog states
   const [studentDialog, setStudentDialog] = useState(false);
@@ -222,7 +224,7 @@ const AdminDashboard = () => {
         </div>
       </div>
 
-      <Tabs defaultValue="students" dir="rtl">
+      <Tabs value={activeTab} onValueChange={setActiveTab} dir="rtl">
         <TabsList className="mb-6">
           <TabsTrigger value="students" className="gap-1.5"><Users className="w-4 h-4" />תלמידים</TabsTrigger>
           <TabsTrigger value="teachers" className="gap-1.5"><GraduationCap className="w-4 h-4" />מורים</TabsTrigger>
