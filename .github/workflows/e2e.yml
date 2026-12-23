@@ -1,0 +1,109 @@
+name: E2E
+
+# בדיקה מלאה: SQL Server + שרת ה-.NET (מהמאגר Megmment-Classes) + הלקוח + דפדפן אמיתי
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      server_ref:
+        description: "Branch of YaelVays/Megmment-Classes to test against"
+        default: "main"
+
+env:
+  SERVER_REF: ${{ inputs.server_ref || 'fix/client-connection' }}
+  # סיסמה למסד זמני שקיים רק בזמן הבדיקה ונמחק בסופה. לא בשימוש בשום מקום אחר.
+  MSSQL_SA_PASSWORD: "Ci-Throwaway-Only-1"
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: "Ci-Throwaway-Only-1"
+        ports:
+          - 1433:1433
+
+    steps:
+      - name: Checkout client
+        uses: actions/checkout@v4
+
+      - name: Checkout server (${{ env.SERVER_REF }})
+        uses: actions/checkout@v4
+        with:
+          repository: YaelVays/Megmment-Classes
+          ref: ${{ env.SERVER_REF }}
+          path: server
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Random secrets for this run
+        run: |
+          JWT_KEY=$(openssl rand -base64 48)
+          ADMIN_PASS=$(openssl rand -base64 18)
+          echo "::add-mask::$JWT_KEY"
+          echo "::add-mask::$ADMIN_PASS"
+          echo "JWT_KEY=$JWT_KEY" >> "$GITHUB_ENV"
+          echo "E2E_ADMIN_USER=e2e-admin" >> "$GITHUB_ENV"
+          echo "E2E_ADMIN_PASS=$ADMIN_PASS" >> "$GITHUB_ENV"
+          echo "MSSQL_CONTAINER=${{ job.services.mssql.id }}" >> "$GITHUB_ENV"
+
+      - name: Wait for SQL Server
+        run: |
+          for i in $(seq 1 30); do
+            docker exec "$MSSQL_CONTAINER" /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -Q "SELECT 1" > /dev/null 2>&1 && exit 0
+            sleep 3
+          done
+          echo "SQL Server did not start"; exit 1
+
+      - name: Build server
+        run: dotnet build server/MegmmentClasses/MegmmentClasses.csproj
+
+      - name: Start server (creates the database from migrations)
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+          ASPNETCORE_URLS: http://localhost:5118
+          JWT__Key: ${{ env.JWT_KEY }}
+          Admin__UserName: ${{ env.E2E_ADMIN_USER }}
+          Admin__Password: ${{ env.E2E_ADMIN_PASS }}
+          ConnectionStrings__Default: "Server=localhost,1433;Database=MegmmentClassesDB;User Id=sa;Password=${{ env.MSSQL_SA_PASSWORD }};TrustServerCertificate=true"
+          Database__MigrateOnStartup: "true"
+        run: |
+          nohup dotnet run --no-build --no-launch-profile --project server/MegmmentClasses > server.log 2>&1 &
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" -X POST http://localhost:5118/api/Auth/login -H "Content-Type: application/json" -d '{"userName":"x","password":"y"}' || true)
+            if [ "$code" = "401" ]; then echo "server is up"; exit 0; fi
+            sleep 2
+          done
+          echo "server did not start"; tail -n 100 server.log; exit 1
+
+      - name: Install client
+        run: npm ci
+
+      - name: Install browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Run end-to-end tests
+        run: npx playwright test
+
+      - name: Upload report and server log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: |
+            playwright-report/
+            test-results/
+            server.log
+          retention-days: 7
